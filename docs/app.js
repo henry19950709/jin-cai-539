@@ -47,16 +47,21 @@ function renderReference() {
     const groups = referenceGroups(draws, anchor);
     const requested = $('reference-date').value;
     const fallback = requested !== anchor.date && !$('reference-period').value.trim()
-      ? `查無 ${requested} 的開獎紀錄，改用最近可比對的 ${anchor.date}。`
+      ? `${requested} 沒有開獎紀錄，改以 ${anchor.date} 作參照。`
+      : '';
+    const periodLabel = anchor.periodEstimated ? '推估期別' : '期別';
+    const pendingNote = anchor.pending
+      ? '資料庫尚無這一期的開獎號碼；以下僅使用更早的歷史資料。'
       : '';
     $('reference-output').innerHTML = `
       <div class="anchor-card">
         <div>
-          <p class="eyebrow">基準期</p>
+          <p class="eyebrow">${anchor.pending ? '目標日期' : '基準期'}</p>
           <h3>${anchor.date}</h3>
-          <p>第 ${anchor.period} 期${fallback ? ` · ${fallback}` : ''}</p>
+          <p>${periodLabel}：第 ${anchor.period} 期${fallback ? ` · ${fallback}` : ''}</p>
+          ${pendingNote ? `<p class="anchor-note">${pendingNote}</p>` : ''}
         </div>
-        ${balls(anchor.numbers)}
+        ${anchor.numbers.length ? balls(anchor.numbers) : ''}
       </div>
       <div class="reference-grid">
         ${groups.map((group) => {

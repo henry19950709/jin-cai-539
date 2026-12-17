@@ -60,27 +60,75 @@ export function analyzeDraws(draws, filter = {}) {
 }
 
 export function weekdaySlot(dateText) {
-  const [, year, month, day] = dateText.match(/^(\d{4})-(\d{2})-(\d{2})$/) || [];
+  const [, year, month, day] = typeof dateText === 'string'
+    ? dateText.match(/^(\d{4})-(\d{2})-(\d{2})$/) || []
+    : [];
   if (!day) throw new Error('日期格式不正確');
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), 12));
+  if (date.toISOString().slice(0, 10) !== dateText) throw new Error('日期格式不正確');
   return { weekday: date.getUTCDay(), nth: Math.ceil(Number(day) / 7) };
+}
+
+function nextDrawDate(dateText) {
+  const date = new Date(`${dateText}T12:00:00Z`);
+  if (date.getUTCDay() === 0) date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+function estimatePeriod(draws, dateText) {
+  const latest = draws.at(-1);
+  const year = Number(dateText.slice(0, 4));
+  const latestYear = Number(latest.date.slice(0, 4));
+  const start = year === latestYear
+    ? new Date(`${latest.date}T12:00:00Z`)
+    : new Date(Date.UTC(year, 0, 0, 12));
+  let issue = year === latestYear ? latest.period % 1000000 : 0;
+  const end = new Date(`${dateText}T12:00:00Z`);
+  while (start < end) {
+    start.setUTCDate(start.getUTCDate() + 1);
+    if (start.getUTCDay() !== 0) issue += 1;
+  }
+  return (year - 1911) * 1000000 + issue;
 }
 
 export function resolveAnchor(draws, { date, period } = {}) {
   if (!draws.length) return null;
-  if (period != null && period !== '') {
-    const found = draws.find((draw) => draw.period === Number(period));
-    if (!found) throw new Error(`找不到期別 ${period}`);
-    return found;
+  const hasPeriod = period != null && period !== '';
+  if (hasPeriod && (!Number.isInteger(Number(period)) || Number(period) < 1)) {
+    throw new Error('請輸入有效期別');
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) throw new Error('請選擇有效日期');
-  const exact = draws.find((draw) => draw.date === date);
+  if (hasPeriod) {
+    const requested = Number(period);
+    const found = draws.find((draw) => draw.period === requested);
+    if (found) return found;
+    if (!date) throw new Error(`找不到期別 ${period}`);
+  }
+  weekdaySlot(date);
+  if (date < draws[0].date) throw new Error('所選日期早於資料庫的第一期');
+  const targetDate = nextDrawDate(date);
+  const exact = draws.find((draw) => draw.date === targetDate);
+  if (hasPeriod) {
+    const requested = Number(period);
+    const fullPeriod = requested < 1000
+      ? (Number(targetDate.slice(0, 4)) - 1911) * 1000000 + requested
+      : requested;
+    if (exact && exact.period !== fullPeriod) throw new Error('輸入期別與所選日期不符');
+    if (exact) return exact;
+    return { date: targetDate, period: fullPeriod, numbers: [], pending: true, periodEstimated: false };
+  }
   if (exact) return exact;
-  const year = Number(date.slice(0, 4));
-  const previousYearDate = `${year - 1}${date.slice(4)}`;
-  const previousYear = draws.find((draw) => draw.date === previousYearDate);
-  if (previousYear) return previousYear;
-  return [...draws].reverse().find((draw) => draw.date <= date) || draws.at(-1);
+  if (targetDate <= draws.at(-1).date) {
+    const next = draws.find((draw) => draw.date > targetDate);
+    if (next) return next;
+    throw new Error('所選日期沒有開獎紀錄');
+  }
+  return {
+    date: targetDate,
+    period: estimatePeriod(draws, targetDate),
+    numbers: [],
+    pending: true,
+    periodEstimated: true,
+  };
 }
 
 function shiftMonth(year, month, offset) {

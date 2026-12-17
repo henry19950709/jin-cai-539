@@ -46,9 +46,9 @@
           <div class="section-heading">
             <div>
               <p class="eyebrow">LOOK BACK</p>
-              <h2>選一個基準期</h2>
+              <h2>選一個參照日期</h2>
             </div>
-            <p>對照過去五年與前十二個月的開獎紀錄。</p>
+            <p>即使目標日期還沒開獎，也能先看過去五年與前十二個月的紀錄。</p>
           </div>
 
           <form id="reference-form" class="panel form-panel">
@@ -58,11 +58,12 @@
                 <input id="reference-date" type="date">
               </label>
               <label class="field">
-                <span>期別 <small>選填，優先於日期</small></span>
-                <input id="reference-period" type="number" inputmode="numeric" min="1" placeholder="例如 115000211">
+                <span>期別 <small>選填，已有紀錄時優先於日期</small></span>
+                <input id="reference-period" type="number" inputmode="numeric" min="1" placeholder="例如 115000279 或 279">
               </label>
             </div>
-            <button class="primary-button" type="submit">分析這一期 <span aria-hidden="true">→</span></button>
+            <p class="form-hint">可輸入尚未開獎的日期。週日會改用下一個開獎日；未填期別時，依週一至週六推估，實際期別以官方公告為準。</p>
+            <button class="primary-button" type="submit">查看歷史參照 <span aria-hidden="true">→</span></button>
           </form>
           <p id="reference-error" class="form-error" role="alert" hidden></p>
           <div id="reference-output" aria-live="polite"></div>

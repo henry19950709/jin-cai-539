@@ -37,10 +37,14 @@ test('跨年同期數參照不包含基準年', () => {
   assert.equal(weekdaySlot('2026-08-11').nth, 2);
 });
 
-test('無開獎日期優先找前一年同日，再找最近一期', () => {
-  assert.equal(resolveAnchor(sample, { date: '2027-08-11' }).date, '2026-08-11');
-  assert.equal(resolveAnchor(sample, { date: '2026-08-13' }).date, '2026-08-12');
+test('未開獎日期仍以所選日期作歷史參照', () => {
+  const target = resolveAnchor(sample, { date: '2026-08-13' });
+  assert.equal(target.date, '2026-08-13');
+  assert.equal(target.period, 115000196);
+  assert.equal(target.pending, true);
+  assert.deepEqual(target.numbers, []);
   assert.throws(() => resolveAnchor(sample, { period: 999 }), /找不到期別/);
+  assert.throws(() => resolveAnchor(sample, { date: '2026-02-30' }), /日期格式不正確/);
 });
 
 test('真實資料可正確計算所有期別與 2024 年的統計', async () => {
@@ -50,4 +54,35 @@ test('真實資料可正確計算所有期別與 2024 年的統計', async () =>
   const all = analyzeDraws(draws);
   assert.equal(all.numberCount, draws.length * 5);
   assert.equal(analyzeDraws(draws, { year: 2024 }).drawCount, 314);
+});
+
+test('11 月 18 至 24 日可在開獎前查閱各日期的歷史參照', async () => {
+  const payload = JSON.parse(await readFile(new URL('../data/daily539_cache.json', import.meta.url), 'utf8'));
+  const beforeDraw = normalizeDraws(payload).filter((draw) => draw.date <= '2026-10-27');
+  const expected = [
+    ['2026-11-18', '2026-11-18', 279],
+    ['2026-11-19', '2026-11-19', 280],
+    ['2026-11-20', '2026-11-20', 281],
+    ['2026-11-21', '2026-11-21', 282],
+    ['2026-11-22', '2026-11-23', 283],
+    ['2026-11-23', '2026-11-23', 283],
+    ['2026-11-24', '2026-11-24', 284],
+  ];
+  for (const [requested, targetDate, issue] of expected) {
+    const anchor = resolveAnchor(beforeDraw, { date: requested });
+    assert.equal(anchor.date, targetDate);
+    assert.equal(anchor.period, 115000000 + issue);
+    assert.equal(anchor.pending, true);
+    const groups = referenceGroups(beforeDraw, anchor);
+    assert.equal(groups.length, 5);
+    assert.ok(groups[0].matches.every((draw) => draw.period % 1000 === issue));
+    assert.ok(groups.slice(0, 3).every((group) => group.matches.every((draw) =>
+      Number(draw.date.slice(0, 4)) >= 2021 && Number(draw.date.slice(0, 4)) <= 2025)));
+  }
+  const manual = resolveAnchor(beforeDraw, { date: '2026-11-18', period: 279 });
+  assert.equal(manual.period, 115000279);
+  assert.equal(manual.periodEstimated, false);
+  const published = resolveAnchor(normalizeDraws(payload), { date: '2026-11-18' });
+  assert.equal(published.period, 115000279);
+  assert.equal(published.pending, undefined);
 });

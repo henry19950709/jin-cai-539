@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import re
+import sys
 import time
 import zipfile
 from datetime import date, datetime
@@ -494,7 +495,10 @@ class Daily539Crawler:
                     month_draws = self.fetch_month(year, month)
                 except Exception as exc:  # noqa: BLE001
                     log_error(f"refresh_to_latest fetch_month failed: {year}-{month:02d}", exc)
+                    print(f"Could not fetch {year}-{month:02d}: {str(exc)[:300]}", file=sys.stderr)
                     continue
+                if not month_draws:
+                    print(f"No draws returned for {year}-{month:02d}", file=sys.stderr)
                 for draw in month_draws:
                     merged[draw.period] = draw
 

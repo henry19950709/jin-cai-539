@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'daily539-shell-v2';
-const DATA_CACHE = 'daily539-data-v1';
+const SHELL_CACHE = 'daily539-shell-v3';
+const DATA_CACHE = 'daily539-data-v2';
 const SHELL = [
   './',
   './index.html',
