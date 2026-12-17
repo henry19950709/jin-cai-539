@@ -1,13 +1,15 @@
 import {
   analyzeDraws, digitSum, distribution, normalizeDraws,
-  referenceGroups, resolveAnchor, tailDigit,
+  mergeDraws, officialMonthDraws, referenceGroups, resolveAnchor, tailDigit,
 } from './logic.mjs';
 
 const $ = (id) => document.getElementById(id);
 const formatNumber = new Intl.NumberFormat('zh-TW');
+const liveDrawsKey = 'daily539-live-draws-v1';
 let draws = [];
 let currentSearch = null;
 let visibleDraws = 20;
+let previousLatest = null;
 
 function balls(numbers) {
   return '<div class="balls" aria-label="開獎號碼">'
@@ -185,6 +187,64 @@ function populateFilters() {
     + Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1} 月</option>`).join('');
 }
 
+function taiwanToday() {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type) => parts.find((item) => item.type === type).value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+function showLoadedData(officialUnavailable = false) {
+  const latest = draws.at(-1);
+  const daysOld = Math.floor((Date.now() - new Date(`${latest.date}T12:00:00+08:00`).getTime()) / 86400000);
+  $('data-status').textContent = `${formatNumber.format(draws.length)} 期 · 資料截至 ${latest.date}`;
+  $('data-note').textContent = daysOld > 7
+    ? '開獎資料已超過七天未更新，近期結果請以官方公告為準。'
+    : officialUnavailable ? '無法取得官方即時資料，正在使用已儲存的紀錄。' : '資料僅供歷史統計參考';
+  const dateInput = $('reference-date');
+  if (!dateInput.value || dateInput.value === previousLatest) dateInput.value = latest.date;
+  previousLatest = latest.date;
+  populateFilters();
+  renderReference();
+  renderStatistics();
+}
+
+async function refreshOfficial(staticLatest) {
+  const today = taiwanToday();
+  const firstMonth = Number(staticLatest.slice(0, 4)) * 12 + Number(staticLatest.slice(5, 7)) - 1;
+  const lastMonth = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
+  const updates = [];
+  let unavailable = false;
+  for (let index = firstMonth; index <= lastMonth; index += 1) {
+    const month = `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, '0')}`;
+    const url = new URL('https://api.taiwanlottery.com/TLCAPIWeB/Lottery/Daily539Result');
+    url.search = new URLSearchParams({
+      period: '', month, endMonth: month, pageNum: '1', pageSize: '100',
+    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      updates.push(...officialMonthDraws(await response.json()));
+    } catch {
+      unavailable = true;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  if (updates.length) {
+    draws = mergeDraws(draws, updates);
+    try {
+      localStorage.setItem(liveDrawsKey, JSON.stringify(draws.filter((draw) => draw.date > staticLatest)));
+    } catch { /* Private browsing can disable local storage. */ }
+    showLoadedData(unavailable);
+  } else if (unavailable) {
+    showLoadedData(true);
+  }
+}
+
 async function loadData(force = false) {
   const button = $('reload-data');
   button.disabled = true;
@@ -193,19 +253,18 @@ async function loadData(force = false) {
     const response = await fetch('./data/cache.json', { cache: force ? 'reload' : 'default' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
-    const loaded = normalizeDraws(payload);
-    if (!loaded.length) throw new Error('開獎資料為空');
-    draws = loaded;
-    const latest = draws.at(-1);
-    const daysOld = Math.floor((Date.now() - new Date(`${latest.date}T12:00:00+08:00`).getTime()) / 86400000);
-    $('data-status').textContent = `${formatNumber.format(draws.length)} 期 · 資料截至 ${latest.date}`;
-    $('data-note').textContent = daysOld > 7
-      ? '開獎資料已超過七天未更新，近期結果請以官方公告為準。'
-      : '資料僅供歷史統計參考';
-    $('reference-date').value = latest.date;
-    populateFilters();
-    renderReference();
-    renderStatistics();
+    const published = normalizeDraws(payload);
+    if (!published.length) throw new Error('開獎資料為空');
+    const staticLatest = published.at(-1).date;
+    draws = published;
+    try {
+      const saved = JSON.parse(localStorage.getItem(liveDrawsKey) || '[]');
+      if (Array.isArray(saved)) {
+        draws = mergeDraws(draws, saved.filter((draw) => draw.date > staticLatest));
+      }
+    } catch { /* Ignore invalid or unavailable local storage. */ }
+    showLoadedData();
+    await refreshOfficial(staticLatest);
   } catch (error) {
     $('data-status').textContent = draws.length ? '無法取得更新，繼續使用現有資料' : '無法載入開獎資料';
     $('data-note').textContent = `請檢查網路或資料檔：${error.message}`;

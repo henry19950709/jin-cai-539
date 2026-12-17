@@ -25,6 +25,22 @@ export function normalizeDraws(payload) {
   return draws;
 }
 
+export function officialMonthDraws(payload) {
+  const rows = payload?.content?.daily539Res;
+  if (!Array.isArray(rows)) throw new Error('官方開獎資料格式不正確');
+  return normalizeDraws(rows.map((row) => ({
+    period: row.period,
+    date: row.lotteryDate?.slice(0, 10),
+    numbers: row.drawNumberSize?.slice(0, 5).sort((a, b) => Number(a) - Number(b)),
+  })));
+}
+
+export function mergeDraws(existing, updates) {
+  const byPeriod = new Map(existing.map((draw) => [draw.period, draw]));
+  for (const draw of normalizeDraws(updates)) byPeriod.set(draw.period, draw);
+  return normalizeDraws([...byPeriod.values()]);
+}
+
 export function distribution(numbers, mapper, first, last) {
   const counts = Object.fromEntries(
     Array.from({ length: last - first + 1 }, (_, i) => [first + i, 0]),

@@ -14,18 +14,18 @@
 
 本機 HTTP 方便開發；iPhone 的離線 PWA 需要透過 HTTPS 網址使用。給朋友使用時，先把變更提交並推送到 GitHub，然後到倉庫的 **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**。本專案的 `.github/workflows/update-pages-data.yml` 會在推送到 `main` 後自動測試並發布 `docs/`；Actions 成功後可複製 Pages 網址給朋友。朋友在 iPhone Safari 開啟網址後，選擇「分享」→「加入主畫面」→「作為 Web App 開啟」。
 
-也可使用 Vercel 免費 Hobby 方案：連結同一個 GitHub 倉庫後匯入專案，根目錄的 `vercel.json` 已指定 `docs/` 為輸出目錄。Hobby 僅供個人、非商業用途；目前專案的每日資料更新與發布流程仍以 GitHub Pages 為主要設定。
+也可使用 Vercel 免費 Hobby 方案：連結同一個 GitHub 倉庫後匯入專案，根目錄的 `vercel.json` 已指定 `docs/` 為輸出目錄。Hobby 僅供個人、非商業用途；目前網站以 GitHub Pages 發布。
 
 ## 更新開獎資料
 
-`docs/data/cache.json` 是發布到手機的資料快照。它不會在使用者開啟網頁時爬取官方網站。更新步驟：
+`docs/data/cache.json` 是發布到手機的資料快照。使用者開啟網頁時，瀏覽器會嘗試從台灣彩券官方 API 讀取快照月份至當月的開獎紀錄，合併後存於該瀏覽器。若無法連線，網頁仍使用已發布或已儲存的資料，並顯示最後一期日期。若要更新 GitHub Pages 的靜態快照，在本機執行：
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\update_pages_data.py
 .\.venv\Scripts\python.exe scripts\export_pages_data.py
 ```
 
-沒有現成虛擬環境時，先安裝 `requirements-data.txt`。GitHub Actions 每天執行資料更新，並在同一流程中重新發布網站；也能手動執行工作流程，勾選 `refresh_data` 來更新。若官方資料來源無法連線且資料超過 14 天未更新，更新腳本會失敗，避免把舊資料誤認成最新資料。網頁會明確顯示最後一期日期。
+沒有現成虛擬環境時，先安裝 `requirements-data.txt`。完成後提交並推送資料檔即可重新發布。台灣彩券 API 會對 GitHub Actions 執行環境回應 403，因此不在該環境排程抓取；網頁由使用者的瀏覽器更新近期資料。若瀏覽器也無法連線，最新資料仍須以官方網站為準。
 
 發布前應確認歷史快取已更新到近期開獎；網站首頁會顯示最後一期日期。
 

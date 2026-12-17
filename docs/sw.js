@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'daily539-shell-v3';
+const SHELL_CACHE = 'daily539-shell-v4';
 const DATA_CACHE = 'daily539-data-v2';
 const SHELL = [
   './',

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  analyzeDraws, digitSum, normalizeDraws, referenceGroups,
+  analyzeDraws, digitSum, mergeDraws, normalizeDraws, officialMonthDraws, referenceGroups,
   resolveAnchor, weekdaySlot,
 } from '../docs/logic.mjs';
 
@@ -13,6 +13,19 @@ const sample = normalizeDraws({
     { period: 113000194, date: '2024-08-11', numbers: [19, 20, 21, 28, 39] },
     { period: 115000195, date: '2026-08-12', numbers: [30, 31, 32, 33, 34] },
   ],
+});
+
+test('官方近期資料可補入並更新已發布的開獎紀錄', () => {
+  const official = officialMonthDraws({ content: { daily539Res: [
+    { period: 115000195, lotteryDate: '2026-08-12T00:00:00', drawNumberSize: [34, 33, 32, 31, 30] },
+    { period: 115000196, lotteryDate: '2026-08-13T00:00:00', drawNumberSize: [6, 1, 15, 27, 28] },
+  ] } });
+  const merged = mergeDraws(sample, official);
+  assert.equal(merged.length, sample.length + 1);
+  assert.deepEqual(merged.at(-1), {
+    period: 115000196, date: '2026-08-13', numbers: [1, 6, 15, 27, 28],
+  });
+  assert.throws(() => officialMonthDraws({ content: {} }), /官方開獎資料格式不正確/);
 });
 
 test('合數與只統計符合號碼的篩選與 Python 語意一致', () => {
@@ -85,4 +98,7 @@ test('11 月 18 至 24 日可在開獎前查閱各日期的歷史參照', async 
   const published = resolveAnchor(normalizeDraws(payload), { date: '2026-11-18' });
   assert.equal(published.period, 115000279);
   assert.equal(published.pending, undefined);
+  const sunday = resolveAnchor(normalizeDraws(payload), { date: '2026-11-22' });
+  assert.equal(sunday.date, '2026-11-23');
+  assert.equal(sunday.period, 115000283);
 });
